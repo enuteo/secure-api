@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Tag(name = "Objects", description = "Operations protected by Keycloak roles")
+@Tag(name = "Veículos", description = "Vehicle operations protected by Keycloak roles")
 @SecurityScheme(
 		name = "bearerAuth",
 		type = SecuritySchemeType.HTTP,
@@ -31,23 +31,27 @@ public class ObjectController {
 		this.baseObjectRepository = baseObjectRepository;
 	}
 
-	@GetMapping("/object/{id}")
+	@GetMapping("/veiculo/{placa}")
 	@Operation(
-			summary = "Get an object by ID",
-			description = "Requires the objectrole role and an explicit READ permission for the object.",
+			summary = "Get a vehicle by license plate",
+			description = "The plate is resolved to a vehicle ID before explicit READ access is checked.",
 			security = @SecurityRequirement(name = "bearerAuth"),
 			responses = {
 					@ApiResponse(
 							responseCode = "200",
-							description = "Object returned successfully.",
+							description = "Vehicle returned successfully.",
 							content = @Content(schema = @Schema(implementation = MyObject.class))),
 					@ApiResponse(responseCode = "401", description = "Não autorizado a funcionalidade."),
 					@ApiResponse(responseCode = "403", description = "Não tem permissão de acessar o recurso."),
 					@ApiResponse(responseCode = "407", description = "Não há autenticação."),
-					@ApiResponse(responseCode = "404", description = "No object exists with the requested ID.")
+					@ApiResponse(responseCode = "404", description = "No vehicle exists with the requested plate.")
 			})
-	public ResponseEntity<MyObject> getObjectById(@PathVariable Long id, Authentication authentication) {
-		Optional<MyObject> object = baseObjectRepository.findByIdVisibleToUser(id, authentication.getName());
-		return ResponseEntity.of(object);
+	public ResponseEntity<MyObject> getVehicleByPlate(@PathVariable String placa, Authentication authentication) {
+		Optional<Long> vehicleId = baseObjectRepository.findVehicleIdByPlate(placa);
+		if (vehicleId.isEmpty()) {
+			return ResponseEntity.notFound().build();
+		}
+		baseObjectRepository.validateAccess(vehicleId.get(), authentication.getName());
+		return ResponseEntity.of(baseObjectRepository.findVehicleById(vehicleId.get()));
 	}
 }

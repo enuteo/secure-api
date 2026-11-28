@@ -4,6 +4,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
@@ -27,6 +29,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.mockito.InOrder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -48,57 +51,64 @@ class ObjectAuthorizationTests {
 
 	@BeforeEach
 	void setUpRepository() {
-		when(baseObjectRepository.findByIdVisibleToUser(42L, "object-role"))
-				.thenReturn(Optional.of(new MyObject(42L, "Test object")));
-		when(baseObjectRepository.findByIdVisibleToUser(42L, "client-object-role"))
-				.thenReturn(Optional.of(new MyObject(42L, "Test object")));
-		when(baseObjectRepository.findByIdVisibleToUser(42L, "outsider"))
-				.thenThrow(new AccessNotAllowedException());
+		when(baseObjectRepository.findVehicleIdByPlate("ABC1D23")).thenReturn(Optional.of(1L));
+		when(baseObjectRepository.findVehicleById(1L))
+				.thenReturn(Optional.of(new MyObject(1L, "ABC1D23", "Honda Civic", "Preto")));
+		doThrow(new AccessNotAllowedException()).when(baseObjectRepository).validateAccess(1L, "outsider");
 	}
 
 	@Test
 	void loadsAuthorizedObjectsFromRepository() throws Exception {
-		mockMvc.perform(get("/object/42").header(HttpHeaders.AUTHORIZATION, "Bearer object-role"))
-				.andExpect(status().isOk());
+		mockMvc.perform(get("/veiculo/ABC1D23").header(HttpHeaders.AUTHORIZATION, "Bearer object-role"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1))
+				.andExpect(jsonPath("$.placa").value("ABC1D23"))
+				.andExpect(jsonPath("$.modelo").value("Honda Civic"))
+				.andExpect(jsonPath("$.cor").value("Preto"));
+		InOrder calls = inOrder(baseObjectRepository);
+		calls.verify(baseObjectRepository).findVehicleIdByPlate("ABC1D23");
+		calls.verify(baseObjectRepository).validateAccess(1L, "object-role");
+		calls.verify(baseObjectRepository).findVehicleById(1L);
 	}
 
 	@Test
 	void returnsForbiddenForUsersWithoutExplicitReadPermission() throws Exception {
-		mockMvc.perform(get("/object/42").header(HttpHeaders.AUTHORIZATION, "Bearer outsider"))
+		mockMvc.perform(get("/veiculo/ABC1D23").header(HttpHeaders.AUTHORIZATION, "Bearer outsider"))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.detail").value("não tem permissão de acessar o recurso"));
-		verify(baseObjectRepository).findByIdVisibleToUser(42L, "outsider");
+		verify(baseObjectRepository).validateAccess(1L, "outsider");
+		verify(baseObjectRepository, org.mockito.Mockito.never()).findVehicleById(1L);
 	}
 
 	@Test
 	void requiresAuthentication() throws Exception {
-		mockMvc.perform(get("/object/42"))
+		mockMvc.perform(get("/veiculo/ABC1D23"))
 				.andExpect(status().is(407))
 				.andExpect(content().string("não há autenticação"));
 	}
 
 	@Test
 	void rejectsAuthenticatedUserWithoutObjectRole() throws Exception {
-		mockMvc.perform(get("/object/42").header(HttpHeaders.AUTHORIZATION, "Bearer other-role"))
+		mockMvc.perform(get("/veiculo/ABC1D23").header(HttpHeaders.AUTHORIZATION, "Bearer other-role"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(content().string("não autorizado a funcionalidade"));
 	}
 
 	@Test
 	void allowsRealmObjectRole() throws Exception {
-		mockMvc.perform(get("/object/42").header(HttpHeaders.AUTHORIZATION, "Bearer object-role"))
+		mockMvc.perform(get("/veiculo/ABC1D23").header(HttpHeaders.AUTHORIZATION, "Bearer object-role"))
 				.andExpect(status().isOk());
 	}
 
 	@Test
 	void allowsObjectRoleFromConfiguredClient() throws Exception {
-		mockMvc.perform(get("/object/42").header(HttpHeaders.AUTHORIZATION, "Bearer client-object-role"))
+		mockMvc.perform(get("/veiculo/ABC1D23").header(HttpHeaders.AUTHORIZATION, "Bearer client-object-role"))
 				.andExpect(status().isOk());
 	}
 
 	@Test
 	void ignoresObjectRoleFromAnotherClient() throws Exception {
-		mockMvc.perform(get("/object/42").header(HttpHeaders.AUTHORIZATION, "Bearer other-client-role"))
+		mockMvc.perform(get("/veiculo/ABC1D23").header(HttpHeaders.AUTHORIZATION, "Bearer other-client-role"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(content().string("não autorizado a funcionalidade"));
 	}

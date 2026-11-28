@@ -14,6 +14,6 @@ public class OpenApiConfig {
 				.info(new Info()
 						.title("Secure API")
 						.version("1.0.0")
-						.description("Object API secured with Keycloak bearer tokens and explicit resource permissions. Missing authentication returns 407, missing role returns 401, and denied object access returns 403."));
+						.description("Vehicle API secured with Keycloak bearer tokens and explicit READ permissions. Missing authentication returns 407, missing role returns 401, and denied vehicle access returns 403."));
 	}
 }

@@ -34,7 +34,7 @@ public class SecurityConfig {
 								"/v3/api-docs",
 								"/v3/api-docs.yaml",
 								"/v3/api-docs/**").permitAll()
-						.requestMatchers(HttpMethod.GET, "/object/{id}").hasRole("objectrole")
+						.requestMatchers(HttpMethod.GET, "/veiculo/{placa}").hasRole("objectrole")
 						.anyRequest().denyAll())
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(new KeycloakRoleConverter(clientId))));

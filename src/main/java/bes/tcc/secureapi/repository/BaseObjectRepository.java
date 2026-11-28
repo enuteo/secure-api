@@ -17,20 +17,35 @@ public class BaseObjectRepository {
 		this.jdbcTemplate = new JdbcTemplate(dataSource);
 	}
 
-	public Optional<MyObject> findByIdVisibleToUser(long id, String username) {
-		List<MyObject> objects = jdbcTemplate.query(
+	public Optional<Long> findVehicleIdByPlate(String placa) {
+		List<Long> ids = jdbcTemplate.query(
 				connection -> {
 					PreparedStatement statement =
-							connection.prepareStatement("SELECT id, name FROM base_objects WHERE id = ?");
+							connection.prepareStatement("SELECT id FROM veiculo WHERE placa = ?");
+					statement.setString(1, placa);
+					return statement;
+				},
+				(resultSet, rowNumber) -> resultSet.getLong("id"));
+		return ids.stream().findFirst();
+	}
+
+	public Optional<MyObject> findVehicleById(long id) {
+		List<MyObject> vehicles = jdbcTemplate.query(
+				connection -> {
+					PreparedStatement statement =
+							connection.prepareStatement("SELECT id, placa, modelo, cor FROM veiculo WHERE id = ?");
 					statement.setLong(1, id);
 					return statement;
 				},
-				(resultSet, rowNumber) -> new MyObject(resultSet.getLong("id"), resultSet.getString("name")));
-		Optional<MyObject> object = objects.stream().findFirst();
-		if (object.isEmpty()) {
-			return object;
-		}
+				(resultSet, rowNumber) -> new MyObject(
+						resultSet.getLong("id"),
+						resultSet.getString("placa"),
+						resultSet.getString("modelo"),
+						resultSet.getString("cor")));
+		return vehicles.stream().findFirst();
+	}
 
+	public void validateAccess(long vehicleId, String username) {
 		Long userId = jdbcTemplate.query(
 				connection -> {
 					PreparedStatement statement =
@@ -43,10 +58,9 @@ public class BaseObjectRepository {
 				.findFirst()
 				.orElseThrow(AccessNotAllowedException::new);
 
-		if (!hasPermission("base_objects", id, "READ", userId)) {
+		if (!hasPermission("veiculo", vehicleId, "READ", userId)) {
 			throw new AccessNotAllowedException();
 		}
-		return object;
 	}
 
 	private boolean hasPermission(String tableName, long resourceId, String permission, long userId) {
