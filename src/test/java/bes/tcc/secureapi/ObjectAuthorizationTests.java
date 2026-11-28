@@ -63,7 +63,7 @@ class ObjectAuthorizationTests {
 	}
 
 	@Test
-	void returnsForbiddenForUsersOutsideTheHierarchy() throws Exception {
+	void returnsForbiddenForUsersWithoutExplicitReadPermission() throws Exception {
 		mockMvc.perform(get("/object/42").header(HttpHeaders.AUTHORIZATION, "Bearer outsider"))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.detail").value("não tem permissão de acessar o recurso"));

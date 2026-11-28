@@ -43,34 +43,30 @@ public class BaseObjectRepository {
 				.findFirst()
 				.orElseThrow(AccessNotAllowedException::new);
 
-		if (!hasAccess(id, userId)) {
+		if (!hasPermission("base_objects", id, "READ", userId)) {
 			throw new AccessNotAllowedException();
 		}
 		return object;
 	}
 
-	private boolean hasAccess(long objectId, long userId) {
+	private boolean hasPermission(String tableName, long resourceId, String permission, long userId) {
 		List<Boolean> access = jdbcTemplate.query(
 				connection -> {
 					PreparedStatement statement =
 							connection.prepareStatement("""
-									WITH RECURSIVE owner_chain(user_id) AS (
-										SELECT owner_id
-										FROM base_objects
-										WHERE id = ?
-										UNION
-										SELECT hierarchy.manager_id
-										FROM user_hierarchy hierarchy
-										JOIN owner_chain ancestor ON hierarchy.user_id = ancestor.user_id
-									)
 									SELECT EXISTS (
 										SELECT 1
-										FROM owner_chain
-										WHERE user_id = ?
+										FROM resource_permissions
+										WHERE table_name = ?
+										  AND resource_id = ?
+										  AND permission = ?
+										  AND user_id = ?
 									)
 									""");
-					statement.setLong(1, objectId);
-					statement.setLong(2, userId);
+					statement.setString(1, tableName);
+					statement.setLong(2, resourceId);
+					statement.setString(3, permission);
+					statement.setLong(4, userId);
 					return statement;
 				},
 				(resultSet, rowNumber) -> resultSet.getBoolean(1));

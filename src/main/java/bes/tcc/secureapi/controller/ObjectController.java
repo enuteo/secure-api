@@ -34,7 +34,7 @@ public class ObjectController {
 	@GetMapping("/object/{id}")
 	@Operation(
 			summary = "Get an object by ID",
-			description = "Requires the objectrole role and ownership of the object or a position above its owner in the user hierarchy.",
+			description = "Requires the objectrole role and an explicit READ permission for the object.",
 			security = @SecurityRequirement(name = "bearerAuth"),
 			responses = {
 					@ApiResponse(
